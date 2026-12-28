@@ -6,71 +6,601 @@
   <title>Legalisasi Dokumen — SMAN Jenggawah</title>
   <link rel="icon" type="image/png" href="https://lh3.googleusercontent.com/d/13EOEPubFsfxksR6Oc3hVyt5H8k9Sq-fP" />
   <meta name="theme-color" content="#1e3a8a" />
+  <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    * { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100vh;
-      height: 100dvh;
-      overflow: hidden;
-      background-color: #f1f5f9;
-      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-    }
-    #loader {
-      position: fixed;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
-      background: #f1f5f9;
-      color: #1e3a8a;
-      z-index: 10;
-      transition: opacity 0.25s ease;
-    }
-    .spinner {
-      width: 36px;
-      height: 36px;
-      border: 4px solid #cbd5e1;
-      border-top-color: #1e3a8a;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    iframe {
-      width: 100%;
-      height: 100%;
-      border: none;
-      display: block;
+    body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+    .tab-active { background-color: #1e3a8a; color: #ffffff; }
+    .tab-inactive { background-color: #ffffff; color: #475569; }
+    .doc-card input:checked + div {
+      border-color: #1d4ed8;
+      background-color: #eff6ff;
+      box-shadow: 0 0 0 1px #1d4ed8;
     }
   </style>
 </head>
-<body>
-  <div id="loader">
-    <div class="spinner"></div>
-    <div style="font-size: 14px; font-weight: 600;">Memuat Layanan Legalisasi SMAN Jenggawah...</div>
-  </div>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
 
-  <iframe
-    id="appFrame"
-    src="https://script.google.com/macros/s/AKfycbwVamOETpciw6-X3J7-s3Im4xHlsZ-xAeWuQurfsqE0BTnk6qdMtycpJH8xZNz8Ds0y/exec"
-    allow="camera; fullscreen"
-    referrerpolicy="no-referrer-when-downgrade"
-    allowfullscreen
-    onload="hideLoader()">
-  </iframe>
+  <!-- Header -->
+  <header class="bg-blue-900 text-white shadow-md">
+    <div class="max-w-2xl mx-auto px-4 py-5 flex items-center gap-3.5">
+      <div class="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-lg font-bold leading-tight">Layanan Legalisasi Dokumen</h1>
+        <p id="schoolTitle" class="text-xs text-blue-200 mt-0.5">SMA NEGERI JENGGAWAH • Tata Usaha</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-2xl mx-auto px-4 py-5 pb-12">
+    <!-- Tab Navigasi -->
+    <div class="grid grid-cols-2 gap-2 p-1.5 bg-slate-200/80 rounded-xl mb-5">
+      <button id="btnTabForm" type="button" onclick="switchTab('form')" class="tab-active py-2.5 px-3 rounded-lg text-sm font-semibold transition">
+        Ajukan Legalisasi
+      </button>
+      <button id="btnTabStatus" type="button" onclick="switchTab('status')" class="tab-inactive py-2.5 px-3 rounded-lg text-sm font-semibold transition">
+        Cek Status Pengajuan
+      </button>
+    </div>
+
+    <!-- Loading Konfigurasi -->
+    <div id="configLoading" class="bg-white rounded-2xl p-6 text-center shadow-sm border border-slate-200 mb-4">
+      <div class="w-7 h-7 border-4 border-blue-800 border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
+      <p class="text-sm text-slate-600">Memuat formulir layanan...</p>
+    </div>
+
+    <!-- ==================== TAB 1: FORM PENGAJUAN ==================== -->
+    <section id="tabForm" class="hidden">
+      <form id="legalisasiForm" class="space-y-5" onsubmit="handleSubmit(event)">
+
+        <!-- 1. Dokumen yang Dilegalisasi -->
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+          <h2 class="text-sm font-bold text-blue-900 uppercase tracking-wide mb-1">1. Dokumen yang Dilegalisasi</h2>
+          <p class="text-xs text-slate-500 mb-3.5">Bisa mencentang lebih dari satu dokumen sekaligus.</p>
+
+          <div id="jenisContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4"></div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">
+                Jumlah Lembar per Dokumen <span class="text-red-500">*</span>
+              </label>
+              <input type="number" id="jumlahLembar" min="1" max="10" value="5" required
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none" />
+              <p id="maxLembarHint" class="text-[11px] text-slate-500 mt-1">Maksimal 10 lembar per pengajuan.</p>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">
+                Keperluan Legalisasi <span class="text-red-500">*</span>
+              </label>
+              <input type="text" id="keperluan" required placeholder="Contoh: Daftar kuliah / Melamar kerja"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Biodata Pemohon -->
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+          <h2 class="text-sm font-bold text-blue-900 uppercase tracking-wide mb-3.5">2. Data Pemohon / Alumni</h2>
+          <div class="space-y-3.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                  Nomor WhatsApp Aktif <span class="text-red-500">*</span>
+                </label>
+                <input type="tel" id="noWa" required placeholder="081234567890"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                  Nama Lengkap (sesuai dokumen) <span class="text-red-500">*</span>
+                </label>
+                <input type="text" id="namaLengkap" required placeholder="Nama lengkap tanpa disingkat"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                  Tempat Lahir <span class="text-red-500">*</span>
+                </label>
+                <input type="text" id="tempatLahir" required placeholder="Contoh: Jember"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                  Tanggal Lahir <span class="text-red-500">*</span>
+                </label>
+                <input type="date" id="tanggalLahir" required
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                  NIS <span class="text-red-500">*</span>
+                </label>
+                <input type="text" id="nis" required placeholder="Nomor Induk Siswa"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                  NISN <span class="text-red-500">*</span>
+                </label>
+                <input type="text" id="nisn" required inputmode="numeric" placeholder="10 digit NISN"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                  Tahun Lulus <span class="text-red-500">*</span>
+                </label>
+                <input type="number" id="tahunLulus" required min="1980" max="2035" placeholder="Contoh: 2024"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Detail Dokumen Asli -->
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+          <h2 class="text-sm font-bold text-blue-900 uppercase tracking-wide mb-3.5">3. Detail Dokumen Asli</h2>
+          <div class="space-y-3.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                  Nomor Ijazah <span id="reqNoIjazah" class="text-red-500">*</span>
+                  <span id="optNoIjazah" class="hidden text-[11px] font-normal text-slate-400">(opsional)</span>
+                </label>
+                <input type="text" id="noIjazah" placeholder="Contoh: M-SMA/24-3/0012345"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">
+                  Tanggal Ijazah <span id="reqTglIjazah" class="text-red-500">*</span>
+                  <span id="optTglIjazah" class="hidden text-[11px] font-normal text-slate-400">(opsional)</span>
+                </label>
+                <input type="date" id="tanggalIjazah"
+                  class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">
+                Nama Penandatangan Dokumen Asli <span class="text-red-500">*</span>
+              </label>
+              <input type="text" id="namaPenandatangan" required placeholder="Ketik nama Kepala Sekolah yang tertera pada dokumen asli"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">
+                Keterangan Tambahan <span class="text-[11px] font-normal text-slate-400">(opsional)</span>
+              </label>
+              <input type="text" id="keteranganTambahan" placeholder="Contoh: Rapor semester 1 s.d. 5 / fotokopi sudah dibawa"
+                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Upload Berkas Asli -->
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+          <h2 class="text-sm font-bold text-blue-900 uppercase tracking-wide mb-1">4. Unggah Foto / Scan Berkas Asli <span class="text-red-500">*</span></h2>
+          <p class="text-xs text-slate-500 mb-3">Unggah foto jelas atau PDF dokumen asli yang akan dilegalisasi (maks. 5 file). Foto otomatis dikompresi agar cepat terkirim.</p>
+
+          <label class="flex flex-col items-center justify-center border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-xl p-5 cursor-pointer bg-slate-50 transition">
+            <svg class="w-8 h-8 text-blue-700 mb-1.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            <span class="text-sm font-semibold text-blue-800">Pilih Foto / PDF dari HP</span>
+            <span class="text-xs text-slate-500 mt-0.5">JPG, PNG, atau PDF (maks. 4 MB per PDF)</span>
+            <input type="file" id="fileInput" class="hidden" accept="image/*,application/pdf" multiple onchange="handleFileSelect(event)" />
+          </label>
+
+          <div id="fileList" class="mt-3 space-y-2"></div>
+        </div>
+
+        <!-- Pesan Error -->
+        <div id="formError" class="hidden bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3"></div>
+
+        <!-- Tombol Kirim -->
+        <button id="btnSubmit" type="submit"
+          class="w-full bg-blue-900 hover:bg-blue-800 active:scale-[0.99] text-white font-bold py-3.5 px-6 rounded-xl shadow-md transition flex items-center justify-center gap-2">
+          <span>Kirim Pengajuan Legalisasi</span>
+        </button>
+      </form>
+
+      <!-- Kartu Sukses Tiket -->
+      <div id="successCard" class="hidden bg-white rounded-2xl p-6 shadow-sm border border-emerald-200 text-center">
+        <div class="w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto mb-3">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+          </svg>
+        </div>
+        <h2 class="text-lg font-bold text-slate-900">Pengajuan Berhasil Dikirim!</h2>
+        <p class="text-xs text-slate-500 mt-1">Simpan atau screenshot kode tiket di bawah ini untuk memantau status legalisasi Anda.</p>
+
+        <div class="my-5 bg-blue-50 border border-blue-200 rounded-2xl py-4 px-5">
+          <div class="text-xs uppercase tracking-wider text-blue-700 font-semibold">Kode Tiket Anda</div>
+          <div id="resTiket" class="text-2xl font-extrabold text-blue-950 tracking-wider mt-1">LGL-2026-0001</div>
+        </div>
+
+        <div id="resDetail" class="text-left bg-slate-50 rounded-xl p-4 text-xs space-y-1.5 text-slate-700 mb-5"></div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" onclick="resetAndNewForm()" class="py-2.5 px-4 rounded-xl border border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-50">
+            Ajukan Lagi
+          </button>
+          <button type="button" onclick="goCheckMyTicket()" class="py-2.5 px-4 rounded-xl bg-blue-900 text-white font-semibold text-sm hover:bg-blue-800">
+            Cek Status
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: CEK STATUS ==================== -->
+    <section id="tabStatus" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
+        <h2 class="text-sm font-bold text-blue-900 uppercase tracking-wide mb-1">Lacak Status Legalisasi</h2>
+        <p class="text-xs text-slate-500 mb-3.5">Masukkan Kode Tiket (mis. <code>LGL-2026-0001</code>), NISN, atau Nomor WA Anda.</p>
+        <form onsubmit="handleSearchStatus(event)" class="flex gap-2">
+          <input type="text" id="searchQuery" required placeholder="Kode Tiket / NISN / No. WA"
+            class="flex-1 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none" />
+          <button id="btnSearch" type="submit" class="bg-blue-900 hover:bg-blue-800 text-white font-semibold px-5 py-2.5 rounded-xl text-sm shrink-0">
+            Cari
+          </button>
+        </form>
+      </div>
+
+      <div id="statusResults" class="space-y-3"></div>
+    </section>
+  </main>
 
   <script>
-    function hideLoader() {
-      const el = document.getElementById('loader');
-      if (!el) return;
-      el.style.opacity = '0';
-      setTimeout(() => { el.style.display = 'none'; }, 250);
+    // URL Web App Apps Script SMAN Jenggawah (sudah terisi)
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwVamOETpciw6-X3J7-s3Im4xHlsZ-xAeWuQurfsqE0BTnk6qdMtycpJH8xZNz8Ds0y/exec';
+
+    let appConfig = { maxLembar: 10, jenisDokumen: [] };
+    let selectedFiles = [];
+    let lastTicketCode = '';
+
+    window.addEventListener('DOMContentLoaded', loadPublicConfig);
+
+    // Kunci anti-multi-login: credentials: 'omit' + redirect: 'follow'
+    async function apiPost(action, bodyObj = {}) {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        redirect: 'follow',
+        credentials: 'omit',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action, ...bodyObj })
+      });
+      if (!res.ok) throw new Error('Server merespons dengan kode ' + res.status);
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || 'Terjadi kesalahan server.');
+      return json.data;
     }
-    setTimeout(hideLoader, 6000);
+
+    async function loadPublicConfig() {
+      const loadingEl = document.getElementById('configLoading');
+      loadingEl.classList.remove('hidden');
+      try {
+        appConfig = await apiPost('getPublicConfig');
+        document.getElementById('schoolTitle').textContent = (appConfig.namaSekolah || 'SMA NEGERI JENGGAWAH') + ' • Tata Usaha';
+
+        const maxL = appConfig.maxLembar || 10;
+        const jmlInput = document.getElementById('jumlahLembar');
+        jmlInput.max = maxL;
+        if (parseInt(jmlInput.value, 10) > maxL) jmlInput.value = maxL;
+        document.getElementById('maxLembarHint').textContent = 'Maksimal ' + maxL + ' lembar per pengajuan.';
+
+        renderJenisCheckboxes(appConfig.jenisDokumen || []);
+        loadingEl.classList.add('hidden');
+        document.getElementById('tabForm').classList.remove('hidden');
+      } catch (err) {
+        loadingEl.innerHTML =
+          '<p class="text-sm text-red-600 font-semibold mb-3">Gagal memuat formulir: ' + escapeHtml(err.message) + '</p>' +
+          '<button type="button" onclick="location.reload()" class="bg-blue-900 text-white text-xs font-semibold px-4 py-2 rounded-lg">Muat Ulang</button>';
+      }
+    }
+
+    function renderJenisCheckboxes(list) {
+      const container = document.getElementById('jenisContainer');
+      if (!list.length) {
+        container.innerHTML = '<p class="text-xs text-red-600">Daftar jenis dokumen belum tersedia.</p>';
+        return;
+      }
+      container.innerHTML = list.map((item, idx) => `
+        <label class="doc-card cursor-pointer block">
+          <input type="checkbox" name="jenisDokumen" value="${escapeAttr(item.nama)}"
+            data-wajib="${item.wajibInfoIjazah ? '1' : '0'}"
+            class="sr-only" onchange="updateIjazahRequirement()" ${idx === 0 ? 'checked' : ''} />
+          <div class="border border-slate-300 rounded-xl px-3.5 py-2.5 transition flex items-center justify-between gap-2">
+            <div>
+              <div class="text-sm font-semibold text-slate-800">${escapeHtml(item.nama)}</div>
+              <div class="text-[11px] text-slate-500">${item.wajibInfoIjazah ? 'Wajib No. & Tgl Ijazah' : 'No. Ijazah opsional'}</div>
+            </div>
+            <span class="w-4 h-4 rounded border border-slate-400 flex items-center justify-center text-[10px] text-blue-700 font-bold">✓</span>
+          </div>
+        </label>
+      `).join('');
+      updateIjazahRequirement();
+    }
+
+    function updateIjazahRequirement() {
+      const checked = Array.from(document.querySelectorAll('input[name="jenisDokumen"]:checked'));
+      const needIjazah = checked.some(el => el.dataset.wajib === '1');
+      document.getElementById('noIjazah').required = needIjazah;
+      document.getElementById('tanggalIjazah').required = needIjazah;
+      document.getElementById('reqNoIjazah').classList.toggle('hidden', !needIjazah);
+      document.getElementById('optNoIjazah').classList.toggle('hidden', needIjazah);
+      document.getElementById('reqTglIjazah').classList.toggle('hidden', !needIjazah);
+      document.getElementById('optTglIjazah').classList.toggle('hidden', needIjazah);
+    }
+
+    async function handleFileSelect(event) {
+      const files = Array.from(event.target.files || []);
+      document.getElementById('formError').classList.add('hidden');
+
+      for (const file of files) {
+        if (selectedFiles.length >= 5) {
+          showFormError('Maksimal 5 file yang dapat diunggah dalam satu pengajuan.');
+          break;
+        }
+        try {
+          if (file.type === 'application/pdf') {
+            if (file.size > 4 * 1024 * 1024) {
+              showFormError('File PDF "' + file.name + '" melebihi 4 MB. Mohon perkecil ukuran file.');
+              continue;
+            }
+            const dataUrl = await readFileAsDataURL(file);
+            selectedFiles.push({
+              name: file.name,
+              type: 'application/pdf',
+              sizeText: (file.size / 1024).toFixed(0) + ' KB',
+              data: dataUrl
+            });
+          } else if (file.type.startsWith('image/')) {
+            const compressed = await compressImage(file, 1400, 0.78);
+            const kb = Math.round((compressed.length * 3 / 4) / 1024);
+            selectedFiles.push({
+              name: file.name.replace(/\.[^.]+$/, '') + '.jpg',
+              type: 'image/jpeg',
+              sizeText: kb + ' KB',
+              data: compressed
+            });
+          } else {
+            showFormError('Format file "' + file.name + '" tidak didukung. Gunakan foto atau PDF.');
+          }
+        } catch (err) {
+          showFormError('Gagal memproses file "' + file.name + '".');
+        }
+      }
+      event.target.value = '';
+      renderFileList();
+    }
+
+    function readFileAsDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function compressImage(file, maxWidth, quality) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = e => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            let w = img.width;
+            let h = img.height;
+            if (w > maxWidth) {
+              h = Math.round((h * maxWidth) / w);
+              w = maxWidth;
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderFileList() {
+      const box = document.getElementById('fileList');
+      if (!selectedFiles.length) {
+        box.innerHTML = '';
+        return;
+      }
+      box.innerHTML = selectedFiles.map((f, i) => `
+        <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs">
+          <div class="truncate">
+            <span class="font-semibold text-slate-800">${escapeHtml(f.name)}</span>
+            <span class="text-slate-500 ml-1">(${f.sizeText})</span>
+          </div>
+          <button type="button" onclick="removeFile(${i})" class="text-red-600 hover:text-red-800 font-semibold shrink-0 px-2 py-0.5">
+            Hapus
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function removeFile(idx) {
+      selectedFiles.splice(idx, 1);
+      renderFileList();
+    }
+
+    function showFormError(msg) {
+      const errBox = document.getElementById('formError');
+      errBox.textContent = msg;
+      errBox.classList.remove('hidden');
+      errBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    async function handleSubmit(e) {
+      e.preventDefault();
+      document.getElementById('formError').classList.add('hidden');
+
+      const jenisDokumen = Array.from(document.querySelectorAll('input[name="jenisDokumen"]:checked')).map(el => el.value);
+      if (jenisDokumen.length === 0) {
+        showFormError('Silakan centang minimal satu jenis dokumen.');
+        return;
+      }
+      if (selectedFiles.length === 0) {
+        showFormError('Silakan unggah minimal satu foto/PDF berkas dokumen asli.');
+        return;
+      }
+
+      const btn = document.getElementById('btnSubmit');
+      btn.disabled = true;
+      btn.innerHTML = '<span class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span><span>Mengirim & mengunggah berkas...</span>';
+
+      try {
+        const payload = {
+          jenisDokumen,
+          jumlahLembar: document.getElementById('jumlahLembar').value,
+          keperluan: document.getElementById('keperluan').value.trim(),
+          noWa: document.getElementById('noWa').value.trim(),
+          namaLengkap: document.getElementById('namaLengkap').value.trim(),
+          tempatLahir: document.getElementById('tempatLahir').value.trim(),
+          tanggalLahir: document.getElementById('tanggalLahir').value,
+          nis: document.getElementById('nis').value.trim(),
+          nisn: document.getElementById('nisn').value.trim(),
+          tahunLulus: document.getElementById('tahunLulus').value.trim(),
+          noIjazah: document.getElementById('noIjazah').value.trim(),
+          tanggalIjazah: document.getElementById('tanggalIjazah').value,
+          namaPenandatangan: document.getElementById('namaPenandatangan').value.trim(),
+          keteranganTambahan: document.getElementById('keteranganTambahan').value.trim(),
+          files: selectedFiles.map(f => ({ name: f.name, type: f.type, data: f.data }))
+        };
+
+        const result = await apiPost('submitPengajuan', { payload });
+        lastTicketCode = result.noTiket;
+
+        document.getElementById('resTiket').textContent = result.noTiket;
+        document.getElementById('resDetail').innerHTML = `
+          <div><span class="text-slate-500">Nama:</span> <strong>${escapeHtml(result.namaLengkap)}</strong></div>
+          <div><span class="text-slate-500">Dokumen:</span> <strong>${escapeHtml(result.jenisDokumen)}</strong> (${result.jumlahLembar} lembar)</div>
+          <div><span class="text-slate-500">Waktu Input:</span> ${escapeHtml(result.waktuInput)}</div>
+          <div><span class="text-slate-500">Status:</span> <span class="font-semibold text-amber-700">${escapeHtml(result.status)}</span></div>
+        `;
+
+        document.getElementById('legalisasiForm').classList.add('hidden');
+        document.getElementById('successCard').classList.remove('hidden');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch (err) {
+        showFormError(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>Kirim Pengajuan Legalisasi</span>';
+      }
+    }
+
+    function resetAndNewForm() {
+      document.getElementById('legalisasiForm').reset();
+      selectedFiles = [];
+      renderFileList();
+      renderJenisCheckboxes(appConfig.jenisDokumen || []);
+      document.getElementById('successCard').classList.add('hidden');
+      document.getElementById('legalisasiForm').classList.remove('hidden');
+    }
+
+    function goCheckMyTicket() {
+      switchTab('status');
+      document.getElementById('searchQuery').value = lastTicketCode;
+      handleSearchStatus(new Event('submit'));
+    }
+
+    function switchTab(tab) {
+      const isForm = tab === 'form';
+      document.getElementById('tabForm').classList.toggle('hidden', !isForm);
+      document.getElementById('tabStatus').classList.toggle('hidden', isForm);
+      document.getElementById('btnTabForm').className = (isForm ? 'tab-active' : 'tab-inactive') + ' py-2.5 px-3 rounded-lg text-sm font-semibold transition';
+      document.getElementById('btnTabStatus').className = (!isForm ? 'tab-active' : 'tab-inactive') + ' py-2.5 px-3 rounded-lg text-sm font-semibold transition';
+    }
+
+    async function handleSearchStatus(e) {
+      e.preventDefault();
+      const q = document.getElementById('searchQuery').value.trim();
+      const box = document.getElementById('statusResults');
+      if (!q) return;
+
+      box.innerHTML = '<div class="bg-white rounded-2xl p-6 text-center text-sm text-slate-500 shadow-sm border border-slate-200">Mencari data pengajuan...</div>';
+      try {
+        const list = await apiPost('cekStatus', { q });
+        if (!list.length) {
+          box.innerHTML = '<div class="bg-white rounded-2xl p-6 text-center text-sm text-slate-500 shadow-sm border border-slate-200">Data tidak ditemukan. Pastikan Kode Tiket, NISN, atau Nomor WA sudah benar.</div>';
+          return;
+        }
+        box.innerHTML = list.map(item => `
+          <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-xs font-bold text-blue-800">${escapeHtml(item.No_Tiket)}</div>
+                <div class="text-base font-bold text-slate-900">${escapeHtml(item.Nama_Lengkap)}</div>
+                <div class="text-xs text-slate-500">Lulus ${escapeHtml(item.Tahun_Lulus)} • Diajukan ${escapeHtml(item.Waktu_Input)}</div>
+              </div>
+              ${renderStatusBadge(item.Status)}
+            </div>
+
+            <div class="bg-slate-50 rounded-xl p-3 text-xs space-y-1.5 text-slate-700">
+              <div><span class="text-slate-500">Dokumen:</span> <strong>${escapeHtml(item.Jenis_Dokumen)}</strong> (${escapeHtml(item.Jumlah_Lembar)} lembar)</div>
+              <div><span class="text-slate-500">Keperluan:</span> ${escapeHtml(item.Keperluan)}</div>
+              ${item.No_Register ? `
+                <div class="pt-1 border-t border-slate-200">
+                  <span class="text-slate-500 block mb-0.5">Nomor Register Legalisasi:</span>
+                  <pre class="font-mono text-xs font-semibold text-blue-900 whitespace-pre-wrap">${escapeHtml(item.No_Register)}</pre>
+                </div>
+              ` : ''}
+              ${item.Catatan_Admin ? `
+                <div class="pt-1 border-t border-slate-200 text-amber-800">
+                  <span class="font-semibold">Catatan Petugas TU:</span> ${escapeHtml(item.Catatan_Admin)}
+                </div>
+              ` : ''}
+              ${item.Status === 'Selesai' ? `
+                <div class="pt-1 border-t border-slate-200 text-emerald-700">
+                  Selesai pada ${escapeHtml(item.Tanggal_Selesai)} ${item.Nama_Pengambil ? '• Diterima oleh ' + escapeHtml(item.Nama_Pengambil) : ''}
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        box.innerHTML = '<div class="bg-red-50 border border-red-200 rounded-2xl p-4 text-sm text-red-700">' + escapeHtml(err.message) + '</div>';
+      }
+    }
+
+    function renderStatusBadge(status) {
+      const map = {
+        'Menunggu': 'bg-amber-100 text-amber-800 border-amber-200',
+        'Diproses': 'bg-blue-100 text-blue-800 border-blue-200',
+        'Siap Diambil': 'bg-indigo-100 text-indigo-800 border-indigo-200',
+        'Perlu Perbaikan': 'bg-red-100 text-red-800 border-red-200',
+        'Selesai': 'bg-emerald-100 text-emerald-800 border-emerald-200'
+      };
+      const cls = map[status] || 'bg-slate-100 text-slate-700 border-slate-200';
+      return `<span class="text-xs font-bold px-2.5 py-1 rounded-full border shrink-0 ${cls}">${escapeHtml(status)}</span>`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/"/g, '&quot;');
+    }
   </script>
 </body>
 </html>
