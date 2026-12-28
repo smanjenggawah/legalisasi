@@ -4,8 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Admin Legalisasi — SMAN Jenggawah</title>
-  <link rel="icon" type="image/png" href="https://lh3.googleusercontent.com/d/13EOEPubFsfxksR6Oc3hVyt5H8k9Sq-fP" />
+
+  <!-- Favicon Tab Browser & Ikon Aplikasi Admin Android/iOS -->
+  <link rel="manifest" href="./manifest-admin.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./app-icon.png" />
+  <link rel="shortcut icon" type="image/png" href="./app-icon.png" />
+  <link rel="apple-touch-icon" href="./app-icon.png" />
   <meta name="theme-color" content="#1e3a8a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Admin Legalisasi" />
+
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
@@ -50,11 +60,11 @@
   <!-- ==================== LAYAR LOGIN PIN ==================== -->
   <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4 no-print">
     <div class="bg-white w-full max-w-sm rounded-2xl shadow-lg border border-slate-200 p-7">
-      <div class="w-12 h-12 rounded-xl bg-blue-900 text-white flex items-center justify-center mx-auto mb-3">
-        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-        </svg>
-      </div>
+      <img
+        src="./icon.png"
+        onerror="this.src='./app-icon.png';"
+        alt="Logo SMAN Jenggawah"
+        class="w-16 h-16 object-contain mx-auto mb-3" />
       <h1 class="text-lg font-bold text-center text-slate-900">Admin Legalisasi TU</h1>
       <p class="text-xs text-slate-500 text-center mt-1 mb-5">SMAN Jenggawah • Masukkan PIN Petugas</p>
 
@@ -74,9 +84,16 @@
     <!-- Topbar -->
     <header class="bg-blue-900 text-white shadow-md no-print">
       <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 class="text-base font-bold">Panel Admin Legalisasi Dokumen</h1>
-          <p id="adminSchoolName" class="text-xs text-blue-200">SMA NEGERI JENGGAWAH</p>
+        <div class="flex items-center gap-3">
+          <img
+            src="./icon.png"
+            onerror="this.src='./app-icon.png';"
+            alt="Logo SMAN Jenggawah"
+            class="w-10 h-10 rounded-xl bg-white/95 p-1 object-contain shrink-0 shadow-sm" />
+          <div>
+            <h1 class="text-base font-bold leading-tight">Panel Admin Legalisasi Dokumen</h1>
+            <p id="adminSchoolName" class="text-xs text-blue-200">SMA NEGERI JENGGAWAH</p>
+          </div>
         </div>
         <div class="flex items-center gap-2">
           <a href="./index.html" target="_blank" rel="noopener" class="bg-white/15 hover:bg-white/25 text-xs font-semibold px-3 py-2 rounded-lg transition">
@@ -114,7 +131,6 @@
 
       <!-- ==================== TAB 1: KELOLA PENGAJUAN ==================== -->
       <section id="sec-kelola" class="space-y-4 no-print">
-        <!-- Ringkasan Status -->
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3" id="summaryCards"></div>
 
         <!-- Bar Filter -->
@@ -483,7 +499,6 @@
   </div>
 
   <script>
-    // URL Web App Apps Script SMAN Jenggawah (sudah terisi)
     const API_URL = 'https://script.google.com/macros/s/AKfycbwVamOETpciw6-X3J7-s3Im4xHlsZ-xAeWuQurfsqE0BTnk6qdMtycpJH8xZNz8Ds0y/exec';
 
     const BULAN_ID = [
@@ -521,7 +536,7 @@
       }
     });
 
-    // Kunci anti-multi-login: credentials: 'omit' + redirect: 'follow'
+    // Anti-multi-login Google: credentials: 'omit' + redirect: 'follow'
     async function apiPost(action, bodyObj = {}) {
       const res = await fetch(API_URL, {
         method: 'POST',
@@ -892,7 +907,6 @@
         document.getElementById('regPeriodTitle').textContent = 'Semua Periode';
       }
 
-      // Pecah tiap entri No_Register menjadi baris terpisah (Opsi B)
       const expandedRows = [];
       allRecords.forEach(r => {
         if (!r.No_Register) return;
@@ -1107,6 +1121,13 @@
     }
     function escapeAttr(str) {
       return escapeHtml(str).replace(/"/g, '&quot;');
+    }
+
+    // Registrasi Service Worker untuk ikon & instalasi mandiri Admin di HP/laptop
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
     }
   </script>
 </body>
