@@ -6,71 +6,1108 @@
   <title>Admin Legalisasi — SMAN Jenggawah</title>
   <link rel="icon" type="image/png" href="https://lh3.googleusercontent.com/d/13EOEPubFsfxksR6Oc3hVyt5H8k9Sq-fP" />
   <meta name="theme-color" content="#1e3a8a" />
+  <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    * { box-sizing: border-box; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100vh;
-      height: 100dvh;
-      overflow: hidden;
+    body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+    .nav-active { background-color: #1e3a8a; color: #ffffff; }
+    .nav-inactive { background-color: #ffffff; color: #334155; }
+
+    /* Pengaturan Cetak Buku Register Landscape A4 */
+    @media print {
+      @page { size: A4 landscape; margin: 10mm 12mm; }
+      body { background: #ffffff !important; color: #000000 !important; }
+      .no-print { display: none !important; }
+      #printArea {
+        display: block !important;
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        width: 100% !important;
+      }
+      table.register-table th, table.register-table td {
+        border: 1px solid #000000 !important;
+        padding: 4px 6px !important;
+        font-size: 9.5pt !important;
+      }
+    }
+    table.register-table { border-collapse: collapse; width: 100%; }
+    table.register-table th, table.register-table td {
+      border: 1px solid #334155;
+      padding: 6px 8px;
+      font-size: 12px;
+      vertical-align: top;
+    }
+    table.register-table th {
       background-color: #f1f5f9;
-      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-    }
-    #loader {
-      position: fixed;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
-      background: #f1f5f9;
-      color: #1e3a8a;
-      z-index: 10;
-      transition: opacity 0.25s ease;
-    }
-    .spinner {
-      width: 36px;
-      height: 36px;
-      border: 4px solid #cbd5e1;
-      border-top-color: #1e3a8a;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    iframe {
-      width: 100%;
-      height: 100%;
-      border: none;
-      display: block;
+      text-align: center;
+      font-weight: 700;
     }
   </style>
 </head>
-<body>
-  <div id="loader">
-    <div class="spinner"></div>
-    <div style="font-size: 14px; font-weight: 600;">Memuat Panel Admin Legalisasi...</div>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+
+  <!-- ==================== LAYAR LOGIN PIN ==================== -->
+  <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4 no-print">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-lg border border-slate-200 p-7">
+      <div class="w-12 h-12 rounded-xl bg-blue-900 text-white flex items-center justify-center mx-auto mb-3">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+      </div>
+      <h1 class="text-lg font-bold text-center text-slate-900">Admin Legalisasi TU</h1>
+      <p class="text-xs text-slate-500 text-center mt-1 mb-5">SMAN Jenggawah • Masukkan PIN Petugas</p>
+
+      <form onsubmit="handleLogin(event)" class="space-y-4">
+        <input type="password" id="pinInput" required inputmode="numeric" placeholder="Masukkan PIN Admin"
+          class="w-full text-center tracking-widest text-lg rounded-xl border border-slate-300 px-4 py-3 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none" />
+        <div id="loginError" class="hidden text-xs text-red-600 text-center font-semibold"></div>
+        <button id="btnLogin" type="submit" class="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-3 rounded-xl transition">
+          Masuk Panel Admin
+        </button>
+      </form>
+    </div>
   </div>
 
-  <iframe
-    id="appFrame"
-    src="https://script.google.com/macros/s/AKfycbwVamOETpciw6-X3J7-s3Im4xHlsZ-xAeWuQurfsqE0BTnk6qdMtycpJH8xZNz8Ds0y/exec?page=admin"
-    allow="fullscreen"
-    referrerpolicy="no-referrer-when-downgrade"
-    allowfullscreen
-    onload="hideLoader()">
-  </iframe>
+  <!-- ==================== PANEL UTAMA ADMIN ==================== -->
+  <div id="adminApp" class="hidden">
+    <!-- Topbar -->
+    <header class="bg-blue-900 text-white shadow-md no-print">
+      <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-base font-bold">Panel Admin Legalisasi Dokumen</h1>
+          <p id="adminSchoolName" class="text-xs text-blue-200">SMA NEGERI JENGGAWAH</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <a href="./index.html" target="_blank" rel="noopener" class="bg-white/15 hover:bg-white/25 text-xs font-semibold px-3 py-2 rounded-lg transition">
+            Form Pemohon
+          </a>
+          <button type="button" onclick="loadAdminData()" class="bg-white/15 hover:bg-white/25 text-xs font-semibold px-3 py-2 rounded-lg transition">
+            Muat Ulang
+          </button>
+          <button type="button" onclick="logout()" class="bg-red-600 hover:bg-red-700 text-xs font-semibold px-3 py-2 rounded-lg transition">
+            Keluar
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="max-w-7xl mx-auto px-4 py-5">
+      <!-- Tab Navigasi -->
+      <nav class="flex flex-wrap gap-2 mb-5 no-print">
+        <button id="nav-kelola" onclick="switchAdminTab('kelola')" class="nav-active px-4 py-2 rounded-xl text-sm font-semibold shadow-sm transition">
+          Kelola Pengajuan
+        </button>
+        <button id="nav-register" onclick="switchAdminTab('register')" class="nav-inactive px-4 py-2 rounded-xl text-sm font-semibold shadow-sm transition">
+          Buku Register (Cetak)
+        </button>
+        <button id="nav-jenis" onclick="switchAdminTab('jenis')" class="nav-inactive px-4 py-2 rounded-xl text-sm font-semibold shadow-sm transition">
+          Master Dokumen
+        </button>
+        <button id="nav-pengaturan" onclick="switchAdminTab('pengaturan')" class="nav-inactive px-4 py-2 rounded-xl text-sm font-semibold shadow-sm transition">
+          Pengaturan
+        </button>
+      </nav>
+
+      <!-- Toast Notifikasi -->
+      <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg no-print"></div>
+
+      <!-- ==================== TAB 1: KELOLA PENGAJUAN ==================== -->
+      <section id="sec-kelola" class="space-y-4 no-print">
+        <!-- Ringkasan Status -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3" id="summaryCards"></div>
+
+        <!-- Bar Filter -->
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-wrap items-center gap-3">
+          <input type="text" id="filterSearch" oninput="renderTable()" placeholder="Cari nama, tiket, NISN, no register..."
+            class="flex-1 min-w-[200px] rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-blue-600 outline-none" />
+          <input type="month" id="filterMonth" onchange="renderTable()"
+            class="rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 outline-none" />
+          <select id="filterStatus" onchange="renderTable()" class="rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 outline-none">
+            <option value="">Semua Status</option>
+            <option value="Menunggu">Menunggu</option>
+            <option value="Diproses">Diproses</option>
+            <option value="Siap Diambil">Siap Diambil</option>
+            <option value="Perlu Perbaikan">Perlu Perbaikan</option>
+            <option value="Selesai">Selesai</option>
+          </select>
+          <button type="button" onclick="resetFilters()" class="text-xs font-semibold text-slate-600 hover:text-slate-900 px-2.5 py-2">
+            Reset
+          </button>
+          <button type="button" onclick="exportCsv()" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-4 py-2.5 rounded-xl">
+            Export CSV
+          </button>
+        </div>
+
+        <!-- Tabel Data -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-600">
+                  <th class="py-3 px-4">Tiket &amp; Waktu</th>
+                  <th class="py-3 px-4">Pemohon</th>
+                  <th class="py-3 px-4">Dokumen &amp; Keperluan</th>
+                  <th class="py-3 px-4">No. Register</th>
+                  <th class="py-3 px-4">Status</th>
+                  <th class="py-3 px-4 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="dataTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: BUKU REGISTER BULANAN ==================== -->
+      <section id="sec-register" class="hidden space-y-4">
+        <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3 no-print">
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="text-sm font-semibold text-slate-700">Periode Buku Register:</label>
+            <input type="month" id="regMonthPicker" onchange="renderRegisterBook()"
+              class="rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-blue-600 outline-none" />
+          </div>
+          <button type="button" onclick="window.print()" class="bg-blue-900 hover:bg-blue-800 text-white text-sm font-semibold px-5 py-2.5 rounded-xl flex items-center gap-2">
+            <span>Cetak Buku Register (Landscape A4)</span>
+          </button>
+        </div>
+
+        <!-- Area Cetak -->
+        <div id="printArea" class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 overflow-x-auto">
+          <div id="kopContainer" class="mb-3"></div>
+          <div class="text-center mb-4">
+            <h2 class="text-base font-bold uppercase tracking-wide">BUKU REGISTER LEGALISASI DOKUMEN</h2>
+            <p id="regPeriodTitle" class="text-xs font-semibold text-slate-700 mt-0.5"></p>
+          </div>
+
+          <table class="register-table">
+            <thead>
+              <tr>
+                <th style="width: 34px;">No</th>
+                <th style="width: 95px;">No. Register</th>
+                <th style="width: 82px;">Tanggal</th>
+                <th>Nama Lengkap &amp; TTL</th>
+                <th style="width: 105px;">NIS / NISN</th>
+                <th style="width: 52px;">Lulus</th>
+                <th style="width: 115px;">Jenis Dokumen</th>
+                <th>No. &amp; Tgl Ijazah</th>
+                <th>Penandatangan Dokumen Asli</th>
+                <th style="width: 45px;">Jml</th>
+                <th>Keperluan</th>
+                <th style="width: 95px;">Pengambil / Paraf</th>
+              </tr>
+            </thead>
+            <tbody id="registerTableBody"></tbody>
+          </table>
+
+          <!-- Blok Tanda Tangan -->
+          <div class="mt-6 flex justify-end">
+            <div class="text-xs text-left min-w-[240px]">
+              <div id="ttdDateLine">Jember, ...</div>
+              <div>Kepala Sekolah,</div>
+              <div class="h-16"></div>
+              <div id="ttdNamaKepsek" class="font-bold underline">Dra. Titin Swastinah, M.Si., M.M.</div>
+              <div id="ttdNipKepsek">NIP. 196809211999032005</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: MASTER DOKUMEN ==================== -->
+      <section id="sec-jenis" class="hidden no-print">
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 max-w-3xl">
+          <div class="flex items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Daftar Jenis Dokumen Legalisasi</h2>
+              <p class="text-xs text-slate-500">Daftar ini tampil sebagai pilihan centang di halaman pemohon.</p>
+            </div>
+            <button type="button" onclick="addJenisRow()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3.5 py-2 rounded-xl">
+              + Tambah Jenis
+            </button>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm border-collapse">
+              <thead>
+                <tr class="bg-slate-50 border-b text-xs text-slate-600 uppercase">
+                  <th class="py-2 px-2 text-left w-24">Kode</th>
+                  <th class="py-2 px-2 text-left">Nama Dokumen</th>
+                  <th class="py-2 px-2 text-center w-36">Wajib No. Ijazah</th>
+                  <th class="py-2 px-2 text-center w-24">Aktif</th>
+                  <th class="py-2 px-2 text-center w-16">Hapus</th>
+                </tr>
+              </thead>
+              <tbody id="jenisTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+
+          <div class="mt-4 flex justify-end">
+            <button id="btnSaveJenis" type="button" onclick="saveMasterJenis()" class="bg-blue-900 hover:bg-blue-800 text-white text-sm font-semibold px-5 py-2.5 rounded-xl">
+              Simpan Perubahan Master Dokumen
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: PENGATURAN ==================== -->
+      <section id="sec-pengaturan" class="hidden no-print">
+        <form onsubmit="saveSettings(event)" class="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 max-w-3xl space-y-4">
+          <h2 class="text-base font-bold text-slate-900 border-b pb-2">Pengaturan Instansi, Cetak &amp; WhatsApp</h2>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Sekolah</label>
+              <input type="text" id="set_Nama_Sekolah" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Kota Tanda Tangan</label>
+              <input type="text" id="set_Kota_TTD" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Alamat Sekolah (untuk kop cadangan jika gambar kop kosong)</label>
+            <input type="text" id="set_Alamat_Sekolah" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Kepala Sekolah</label>
+              <input type="text" id="set_Nama_Kepsek" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">NIP Kepala Sekolah</label>
+              <input type="text" id="set_NIP_Kepsek" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">PIN Admin Baru</label>
+              <input type="text" id="set_PIN_Admin" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Batas Maksimal Lembar</label>
+              <input type="number" id="set_Max_Lembar" min="1" max="50" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Link Gambar Kop Surat (URL langsung atau link berbagi Google Drive)</label>
+            <input type="text" id="set_Link_Kop_Surat" placeholder="https://drive.google.com/file/d/..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+
+          <div class="border-t pt-3 space-y-3">
+            <div class="text-xs font-bold text-blue-900 uppercase">Template Pesan WhatsApp</div>
+            <p class="text-[11px] text-slate-500">Variabel tersedia: <code>{nama}</code>, <code>{tiket}</code>, <code>{dokumen}</code>, <code>{register}</code>, <code>{catatan}</code>, <code>{pengambil}</code></p>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Status: Diproses</label>
+              <textarea id="set_WA_Template_Diproses" rows="3" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Status: Siap Diambil</label>
+              <textarea id="set_WA_Template_Siap" rows="3" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Status: Perlu Perbaikan</label>
+              <textarea id="set_WA_Template_Perbaikan" rows="3" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Status: Selesai</label>
+              <textarea id="set_WA_Template_Selesai" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"></textarea>
+            </div>
+          </div>
+
+          <div class="pt-2 flex justify-end">
+            <button id="btnSaveSettings" type="submit" class="bg-blue-900 hover:bg-blue-800 text-white text-sm font-semibold px-6 py-2.5 rounded-xl">
+              Simpan Pengaturan
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL PROSES / DETAIL ==================== -->
+  <div id="modalDetail" class="hidden fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-xl">
+      <div class="sticky top-0 bg-white border-b px-5 py-3.5 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Detail &amp; Proses Pengajuan</h3>
+          <div id="mdTiket" class="text-xs font-bold text-blue-800"></div>
+        </div>
+        <button type="button" onclick="closeModal('modalDetail')" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2">&times;</button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div id="mdInfo" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-slate-50 p-4 rounded-xl border border-slate-200"></div>
+
+        <div id="mdBerkasBox" class="flex items-center justify-between bg-blue-50 border border-blue-200 rounded-xl px-4 py-3">
+          <div class="text-xs text-blue-900 font-semibold">Berkas Foto / Scan Dokumen Asli di Google Drive</div>
+          <a id="mdDriveLink" href="#" target="_blank" rel="noopener noreferrer" class="bg-blue-800 hover:bg-blue-900 text-white text-xs font-semibold px-3.5 py-2 rounded-lg shrink-0">
+            Buka Folder Berkas
+          </a>
+        </div>
+
+        <form onsubmit="submitStatusUpdate(event)" class="space-y-3 border-t pt-4">
+          <input type="hidden" id="mdHiddenTiket" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Ubah Status Layanan</label>
+              <select id="mdStatus" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                <option value="Menunggu">Menunggu</option>
+                <option value="Diproses">Diproses (Terbitkan No. Register)</option>
+                <option value="Siap Diambil">Siap Diambil</option>
+                <option value="Perlu Perbaikan">Perlu Perbaikan</option>
+                <option value="Selesai">Selesai</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Pengambil (saat Selesai)</label>
+              <input type="text" id="mdPengambil" placeholder="Yang bersangkutan / nama wakil"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan Admin (tampil di cek status &amp; WA)</label>
+            <textarea id="mdCatatan" rows="2" placeholder="Contoh: Silakan bawa fotokopi 5 lembar dan ijazah asli"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></textarea>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+            <button type="button" onclick="openWaFromModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl">
+              Kirim Notifikasi WA
+            </button>
+            <div class="flex gap-2">
+              <button type="button" onclick="closeModal('modalDetail')" class="px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700">
+                Tutup
+              </button>
+              <button id="btnUpdateStatus" type="submit" class="bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold px-5 py-2.5 rounded-xl">
+                Simpan Status
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL EDIT DATA PEMOHON ==================== -->
+  <div id="modalEdit" class="hidden fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-xl">
+      <div class="sticky top-0 bg-white border-b px-5 py-3.5 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Edit Data Pengajuan</h3>
+        <button type="button" onclick="closeModal('modalEdit')" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2">&times;</button>
+      </div>
+
+      <form onsubmit="submitEditData(event)" class="p-5 space-y-3 text-sm">
+        <input type="hidden" id="ed_No_Tiket" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap</label>
+            <input type="text" id="ed_Nama_Lengkap" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor WA</label>
+            <input type="text" id="ed_No_WA" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tempat Lahir</label>
+            <input type="text" id="ed_Tempat_Lahir" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Lahir</label>
+            <input type="date" id="ed_Tanggal_Lahir" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">NIS</label>
+            <input type="text" id="ed_NIS" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">NISN</label>
+            <input type="text" id="ed_NISN" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tahun Lulus</label>
+            <input type="text" id="ed_Tahun_Lulus" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Jumlah Lembar</label>
+            <input type="number" id="ed_Jumlah_Lembar" min="1" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Nomor Ijazah</label>
+            <input type="text" id="ed_No_Ijazah" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Ijazah</label>
+            <input type="date" id="ed_Tanggal_Ijazah" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Penandatangan Dokumen Asli</label>
+          <input type="text" id="ed_Nama_Penandatangan_Asli" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Jenis Dokumen (pisahkan dengan koma)</label>
+          <input type="text" id="ed_Jenis_Dokumen" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Keperluan</label>
+          <input type="text" id="ed_Keperluan" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Keterangan Tambahan</label>
+          <input type="text" id="ed_Keterangan_Tambahan" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t pt-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">No. Register (opsional koreksi manual)</label>
+            <textarea id="ed_No_Register" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono"></textarea>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Register</label>
+            <input type="date" id="ed_Tanggal_Register" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t">
+          <button type="button" onclick="closeModal('modalEdit')" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold">Batal</button>
+          <button id="btnSaveEdit" type="submit" class="bg-blue-900 hover:bg-blue-800 text-white px-5 py-2 rounded-xl text-xs font-semibold">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <script>
-    function hideLoader() {
-      const el = document.getElementById('loader');
-      if (!el) return;
-      el.style.opacity = '0';
-      setTimeout(() => { el.style.display = 'none'; }, 250);
+    // URL Web App Apps Script SMAN Jenggawah (sudah terisi)
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwVamOETpciw6-X3J7-s3Im4xHlsZ-xAeWuQurfsqE0BTnk6qdMtycpJH8xZNz8Ds0y/exec';
+
+    const BULAN_ID = [
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+    ];
+
+    const EDIT_FIELDS = [
+      'No_Tiket', 'Nama_Lengkap', 'No_WA', 'Tempat_Lahir', 'Tanggal_Lahir',
+      'NIS', 'NISN', 'Tahun_Lulus', 'Jumlah_Lembar', 'No_Ijazah', 'Tanggal_Ijazah',
+      'Nama_Penandatangan_Asli', 'Jenis_Dokumen', 'Keperluan', 'Keterangan_Tambahan',
+      'No_Register', 'Tanggal_Register'
+    ];
+
+    const SETTING_KEYS = [
+      'Nama_Sekolah', 'Alamat_Sekolah', 'Nama_Kepsek', 'NIP_Kepsek', 'Kota_TTD',
+      'PIN_Admin', 'Max_Lembar', 'Link_Kop_Surat',
+      'WA_Template_Diproses', 'WA_Template_Siap', 'WA_Template_Perbaikan', 'WA_Template_Selesai'
+    ];
+
+    let adminPin = '';
+    try { adminPin = sessionStorage.getItem('smanjah_lgl_pin') || ''; } catch (e) {}
+    let allRecords = [];
+    let masterJenis = [];
+    let settings = {};
+    let activeDetailRecord = null;
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const now = new Date();
+      const ym = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+      document.getElementById('regMonthPicker').value = ym;
+
+      if (adminPin) {
+        initAdminPanel();
+      }
+    });
+
+    // Kunci anti-multi-login: credentials: 'omit' + redirect: 'follow'
+    async function apiPost(action, bodyObj = {}) {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        redirect: 'follow',
+        credentials: 'omit',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action, pin: adminPin, ...bodyObj })
+      });
+      if (!res.ok) throw new Error('Server merespons dengan kode ' + res.status);
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || 'Gagal memproses permintaan.');
+      return json.data;
     }
-    setTimeout(hideLoader, 6000);
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('loginError');
+      errEl.classList.add('hidden');
+      const btn = document.getElementById('btnLogin');
+      btn.disabled = true;
+      btn.textContent = 'Memeriksa PIN...';
+
+      adminPin = document.getElementById('pinInput').value.trim();
+      try {
+        await apiPost('adminLogin');
+        try { sessionStorage.setItem('smanjah_lgl_pin', adminPin); } catch (ex) {}
+        await initAdminPanel();
+      } catch (err) {
+        adminPin = '';
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Masuk Panel Admin';
+      }
+    }
+
+    async function initAdminPanel() {
+      try {
+        await loadAdminData();
+        document.getElementById('loginScreen').classList.add('hidden');
+        document.getElementById('adminApp').classList.remove('hidden');
+      } catch (err) {
+        try { sessionStorage.removeItem('smanjah_lgl_pin'); } catch (ex) {}
+        adminPin = '';
+        document.getElementById('loginScreen').classList.remove('hidden');
+        document.getElementById('adminApp').classList.add('hidden');
+        const errEl = document.getElementById('loginError');
+        errEl.textContent = err.message;
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    function logout() {
+      try { sessionStorage.removeItem('smanjah_lgl_pin'); } catch (e) {}
+      adminPin = '';
+      document.getElementById('pinInput').value = '';
+      document.getElementById('adminApp').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
+    }
+
+    async function loadAdminData() {
+      showToast('Memuat data terbaru...');
+      const bundle = await apiPost('adminGetBundle');
+      allRecords = bundle.records || [];
+      masterJenis = bundle.masterJenis || [];
+      settings = bundle.settings || {};
+
+      document.getElementById('adminSchoolName').textContent = settings.Nama_Sekolah || 'SMA NEGERI JENGGAWAH';
+      renderSummary();
+      renderTable();
+      renderRegisterBook();
+      renderJenisEditor();
+      populateSettingsForm();
+      showToast('Data berhasil diperbarui.');
+    }
+
+    function switchAdminTab(tab) {
+      ['kelola', 'register', 'jenis', 'pengaturan'].forEach(t => {
+        document.getElementById('sec-' + t).classList.toggle('hidden', t !== tab);
+        document.getElementById('nav-' + t).className = (t === tab ? 'nav-active' : 'nav-inactive') + ' px-4 py-2 rounded-xl text-sm font-semibold shadow-sm transition';
+      });
+      if (tab === 'register') renderRegisterBook();
+    }
+
+    /* ==================== KELOLA PENGAJUAN ==================== */
+
+    function renderSummary() {
+      const counts = { total: allRecords.length, 'Menunggu': 0, 'Diproses': 0, 'Siap Diambil': 0, 'Perlu Perbaikan': 0, 'Selesai': 0 };
+      allRecords.forEach(r => { if (counts[r.Status] !== undefined) counts[r.Status]++; });
+
+      const cards = [
+        { label: 'Total', val: counts.total, filter: '', cls: 'bg-white border-slate-200 text-slate-800' },
+        { label: 'Menunggu', val: counts['Menunggu'], filter: 'Menunggu', cls: 'bg-amber-50 border-amber-200 text-amber-900' },
+        { label: 'Diproses', val: counts['Diproses'], filter: 'Diproses', cls: 'bg-blue-50 border-blue-200 text-blue-900' },
+        { label: 'Siap Diambil', val: counts['Siap Diambil'], filter: 'Siap Diambil', cls: 'bg-indigo-50 border-indigo-200 text-indigo-900' },
+        { label: 'Perbaikan', val: counts['Perlu Perbaikan'], filter: 'Perlu Perbaikan', cls: 'bg-red-50 border-red-200 text-red-900' },
+        { label: 'Selesai', val: counts['Selesai'], filter: 'Selesai', cls: 'bg-emerald-50 border-emerald-200 text-emerald-900' }
+      ];
+
+      document.getElementById('summaryCards').innerHTML = cards.map(c => `
+        <button type="button" onclick="quickFilterStatus('${c.filter}')"
+          class="text-left rounded-2xl p-3.5 border shadow-sm hover:opacity-90 transition ${c.cls}">
+          <div class="text-xs font-semibold opacity-80">${c.label}</div>
+          <div class="text-2xl font-extrabold mt-0.5">${c.val}</div>
+        </button>
+      `).join('');
+    }
+
+    function quickFilterStatus(status) {
+      document.getElementById('filterStatus').value = status;
+      renderTable();
+    }
+
+    function resetFilters() {
+      document.getElementById('filterSearch').value = '';
+      document.getElementById('filterMonth').value = '';
+      document.getElementById('filterStatus').value = '';
+      renderTable();
+    }
+
+    function getFilteredRecords() {
+      const q = document.getElementById('filterSearch').value.trim().toLowerCase();
+      const month = document.getElementById('filterMonth').value;
+      const status = document.getElementById('filterStatus').value;
+
+      return allRecords.filter(r => {
+        if (status && r.Status !== status) return false;
+        if (month && !(String(r.Waktu_Input).startsWith(month) || String(r.Tanggal_Register).startsWith(month))) return false;
+        if (q) {
+          const hay = [r.No_Tiket, r.Nama_Lengkap, r.NIS, r.NISN, r.No_WA, r.No_Register, r.Jenis_Dokumen].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderTable() {
+      const list = getFilteredRecords();
+      const tbody = document.getElementById('dataTableBody');
+      if (!list.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-10 text-center text-slate-500 text-sm">Belum ada data sesuai filter.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = list.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-4 align-top">
+            <div class="font-bold text-blue-900 text-xs">${escapeHtml(r.No_Tiket)}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(r.Waktu_Input)}</div>
+          </td>
+          <td class="py-3 px-4 align-top">
+            <div class="font-bold text-slate-900">${escapeHtml(r.Nama_Lengkap)}</div>
+            <div class="text-xs text-slate-500">NIS: ${escapeHtml(r.NIS)} • NISN: ${escapeHtml(r.NISN)}</div>
+            <div class="text-xs text-slate-500">Lulus ${escapeHtml(r.Tahun_Lulus)} • WA: ${escapeHtml(r.No_WA)}</div>
+          </td>
+          <td class="py-3 px-4 align-top">
+            <div class="font-semibold text-slate-800 text-xs">${escapeHtml(r.Jenis_Dokumen)}</div>
+            <div class="text-xs text-slate-500">${escapeHtml(r.Jumlah_Lembar)} lbr • ${escapeHtml(r.Keperluan)}</div>
+          </td>
+          <td class="py-3 px-4 align-top">
+            ${r.No_Register
+              ? `<pre class="font-mono text-[11px] text-blue-950 font-semibold whitespace-pre-wrap">${escapeHtml(r.No_Register)}</pre>`
+              : '<span class="text-xs text-slate-400 italic">Belum terbit</span>'}
+          </td>
+          <td class="py-3 px-4 align-top">
+            ${renderStatusBadge(r.Status)}
+          </td>
+          <td class="py-3 px-4 align-top text-right whitespace-nowrap space-x-1">
+            <button type="button" onclick="openDetail('${escapeAttr(r.No_Tiket)}')" class="bg-blue-900 hover:bg-blue-800 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg">
+              Proses
+            </button>
+            <button type="button" onclick="openEdit('${escapeAttr(r.No_Tiket)}')" class="bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-semibold px-2.5 py-1.5 rounded-lg">
+              Edit
+            </button>
+            <button type="button" onclick="sendWaDirect('${escapeAttr(r.No_Tiket)}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg">
+              WA
+            </button>
+            <button type="button" onclick="deleteRecord('${escapeAttr(r.No_Tiket)}')" class="bg-red-100 hover:bg-red-200 text-red-700 text-xs font-semibold px-2.5 py-1.5 rounded-lg">
+              Hapus
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function openDetail(noTiket) {
+      const r = allRecords.find(x => x.No_Tiket === noTiket);
+      if (!r) return;
+      activeDetailRecord = r;
+
+      document.getElementById('mdTiket').textContent = r.No_Tiket + ' • Diajukan ' + r.Waktu_Input;
+      document.getElementById('mdHiddenTiket').value = r.No_Tiket;
+      document.getElementById('mdStatus').value = r.Status || 'Menunggu';
+      document.getElementById('mdCatatan').value = r.Catatan_Admin || '';
+      document.getElementById('mdPengambil').value = r.Nama_Pengambil || '';
+
+      const driveLink = document.getElementById('mdDriveLink');
+      if (r.Link_Folder_Berkas) {
+        driveLink.href = r.Link_Folder_Berkas;
+        document.getElementById('mdBerkasBox').classList.remove('hidden');
+      } else {
+        document.getElementById('mdBerkasBox').classList.add('hidden');
+      }
+
+      document.getElementById('mdInfo').innerHTML = `
+        <div><span class="text-slate-500">Nama Lengkap:</span><div class="font-bold text-slate-900">${escapeHtml(r.Nama_Lengkap)}</div></div>
+        <div><span class="text-slate-500">Tempat, Tgl Lahir:</span><div class="font-semibold">${escapeHtml(r.Tempat_Lahir)}, ${formatDateId(r.Tanggal_Lahir)}</div></div>
+        <div><span class="text-slate-500">NIS / NISN:</span><div class="font-semibold">${escapeHtml(r.NIS)} / ${escapeHtml(r.NISN)}</div></div>
+        <div><span class="text-slate-500">Tahun Lulus &amp; WA:</span><div class="font-semibold">${escapeHtml(r.Tahun_Lulus)} • ${escapeHtml(r.No_WA)}</div></div>
+        <div><span class="text-slate-500">Jenis Dokumen:</span><div class="font-semibold">${escapeHtml(r.Jenis_Dokumen)} (${escapeHtml(r.Jumlah_Lembar)} lembar)</div></div>
+        <div><span class="text-slate-500">Keperluan:</span><div class="font-semibold">${escapeHtml(r.Keperluan)}</div></div>
+        <div><span class="text-slate-500">Nomor &amp; Tgl Ijazah:</span><div class="font-semibold">${escapeHtml(r.No_Ijazah || '-')} (${r.Tanggal_Ijazah ? formatDateId(r.Tanggal_Ijazah) : '-'})</div></div>
+        <div><span class="text-slate-500">Penandatangan Asli:</span><div class="font-semibold">${escapeHtml(r.Nama_Penandatangan_Asli)}</div></div>
+        <div class="sm:col-span-2"><span class="text-slate-500">Keterangan Tambahan:</span><div class="font-semibold">${escapeHtml(r.Keterangan_Tambahan || '-')}</div></div>
+        <div class="sm:col-span-2 border-t pt-2"><span class="text-slate-500">Nomor Register:</span>
+          <pre class="font-mono text-xs font-bold text-blue-900 whitespace-pre-wrap mt-0.5">${escapeHtml(r.No_Register || 'Akan terbit otomatis saat status diubah ke Diproses')}</pre>
+        </div>
+      `;
+
+      document.getElementById('modalDetail').classList.remove('hidden');
+    }
+
+    async function submitStatusUpdate(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnUpdateStatus');
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+      try {
+        const updated = await apiPost('adminUpdateStatus', {
+          payload: {
+            noTiket: document.getElementById('mdHiddenTiket').value,
+            status: document.getElementById('mdStatus').value,
+            catatanAdmin: document.getElementById('mdCatatan').value.trim(),
+            namaPengambil: document.getElementById('mdPengambil').value.trim()
+          }
+        });
+        const idx = allRecords.findIndex(x => x.No_Tiket === updated.No_Tiket);
+        if (idx !== -1) allRecords[idx] = updated;
+        activeDetailRecord = updated;
+        renderSummary();
+        renderTable();
+        openDetail(updated.No_Tiket);
+        showToast('Status & Nomor Register berhasil diperbarui.');
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Simpan Status';
+      }
+    }
+
+    function openEdit(noTiket) {
+      const r = allRecords.find(x => x.No_Tiket === noTiket);
+      if (!r) return;
+      EDIT_FIELDS.forEach(f => {
+        const el = document.getElementById('ed_' + f);
+        if (el) el.value = r[f] || '';
+      });
+      document.getElementById('modalEdit').classList.remove('hidden');
+    }
+
+    async function submitEditData(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnSaveEdit');
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+      try {
+        const payload = {};
+        EDIT_FIELDS.forEach(f => { payload[f] = document.getElementById('ed_' + f).value; });
+
+        const updated = await apiPost('adminEditData', { payload });
+        const idx = allRecords.findIndex(x => x.No_Tiket === updated.No_Tiket);
+        if (idx !== -1) allRecords[idx] = updated;
+        renderTable();
+        closeModal('modalEdit');
+        showToast('Perubahan data berhasil disimpan.');
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Simpan Perubahan';
+      }
+    }
+
+    async function deleteRecord(noTiket) {
+      if (!confirm('Yakin menghapus pengajuan ' + noTiket + '? Tindakan ini tidak dapat dibatalkan.')) return;
+      try {
+        await apiPost('adminDeleteRow', { noTiket });
+        allRecords = allRecords.filter(x => x.No_Tiket !== noTiket);
+        renderSummary();
+        renderTable();
+        showToast('Data ' + noTiket + ' dihapus.');
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    /* ==================== WHATSAPP NOTIFIKASI ==================== */
+
+    function buildWaMessage(r) {
+      let tpl = settings.WA_Template_Diproses || 'Yth. {nama}, pengajuan legalisasi ({tiket}) berstatus ' + r.Status + '.';
+      if (r.Status === 'Siap Diambil') tpl = settings.WA_Template_Siap || tpl;
+      else if (r.Status === 'Perlu Perbaikan') tpl = settings.WA_Template_Perbaikan || tpl;
+      else if (r.Status === 'Selesai') tpl = settings.WA_Template_Selesai || tpl;
+
+      return tpl
+        .replace(/\{nama\}/g, r.Nama_Lengkap || '')
+        .replace(/\{tiket\}/g, r.No_Tiket || '')
+        .replace(/\{dokumen\}/g, r.Jenis_Dokumen || '')
+        .replace(/\{register\}/g, r.No_Register || '-')
+        .replace(/\{catatan\}/g, r.Catatan_Admin || '-')
+        .replace(/\{pengambil\}/g, r.Nama_Pengambil || 'yang bersangkutan');
+    }
+
+    function sendWaDirect(noTiket) {
+      const r = allRecords.find(x => x.No_Tiket === noTiket);
+      if (!r) return;
+      const msg = buildWaMessage(r);
+      window.open('https://wa.me/' + encodeURIComponent(r.No_WA) + '?text=' + encodeURIComponent(msg), '_blank');
+    }
+
+    function openWaFromModal() {
+      if (!activeDetailRecord) return;
+      const tempRec = {
+        ...activeDetailRecord,
+        Status: document.getElementById('mdStatus').value,
+        Catatan_Admin: document.getElementById('mdCatatan').value.trim(),
+        Nama_Pengambil: document.getElementById('mdPengambil').value.trim()
+      };
+      const msg = buildWaMessage(tempRec);
+      window.open('https://wa.me/' + encodeURIComponent(tempRec.No_WA) + '?text=' + encodeURIComponent(msg), '_blank');
+    }
+
+    /* ==================== BUKU REGISTER BULANAN (OPSI B) ==================== */
+
+    function formatDriveImgUrl(url) {
+      const u = String(url || '').trim();
+      if (!u) return '';
+      const m1 = u.match(/\/d\/([a-zA-Z0-9_-]+)/);
+      if (m1) return 'https://lh3.googleusercontent.com/d/' + m1[1];
+      const m2 = u.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (m2) return 'https://lh3.googleusercontent.com/d/' + m2[1];
+      return u;
+    }
+
+    function renderRegisterBook() {
+      const ym = document.getElementById('regMonthPicker').value;
+      const kopBox = document.getElementById('kopContainer');
+      const kopUrl = formatDriveImgUrl(settings.Link_Kop_Surat);
+
+      if (kopUrl) {
+        kopBox.innerHTML = `<img src="${escapeAttr(kopUrl)}" alt="Kop Surat" class="w-full max-h-36 object-contain mx-auto" />`;
+      } else {
+        kopBox.innerHTML = `
+          <div class="text-center border-b-2 border-black pb-2">
+            <div class="text-xs font-semibold uppercase">PEMERINTAH PROVINSI JAWA TIMUR • DINAS PENDIDIKAN</div>
+            <div class="text-lg font-extrabold uppercase">${escapeHtml(settings.Nama_Sekolah || 'SMA NEGERI JENGGAWAH')}</div>
+            <div class="text-xs">${escapeHtml(settings.Alamat_Sekolah || '')}</div>
+          </div>
+        `;
+      }
+
+      if (ym) {
+        const [yr, mo] = ym.split('-');
+        document.getElementById('regPeriodTitle').textContent = 'Bulan: ' + (BULAN_ID[parseInt(mo, 10) - 1] || mo) + ' ' + yr;
+      } else {
+        document.getElementById('regPeriodTitle').textContent = 'Semua Periode';
+      }
+
+      // Pecah tiap entri No_Register menjadi baris terpisah (Opsi B)
+      const expandedRows = [];
+      allRecords.forEach(r => {
+        if (!r.No_Register) return;
+        const regDate = r.Tanggal_Register || String(r.Waktu_Input || '').substring(0, 10);
+        if (ym && !regDate.startsWith(ym)) return;
+
+        const lines = String(r.No_Register).split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        lines.forEach(line => {
+          let docLabel = r.Jenis_Dokumen;
+          let regCode = line;
+          const colonIdx = line.indexOf(':');
+          if (colonIdx !== -1) {
+            docLabel = line.substring(0, colonIdx).trim();
+            regCode = line.substring(colonIdx + 1).trim();
+          }
+          const seqMatch = regCode.match(/^(\d+)\//);
+          const seqNum = seqMatch ? parseInt(seqMatch[1], 10) : 999999;
+
+          expandedRows.push({
+            seqNum,
+            regCode,
+            regDate,
+            docLabel,
+            record: r
+          });
+        });
+      });
+
+      expandedRows.sort((a, b) => a.seqNum - b.seqNum);
+
+      const tbody = document.getElementById('registerTableBody');
+      if (!expandedRows.length) {
+        tbody.innerHTML = '<tr><td colspan="12" class="text-center py-8 text-slate-500">Belum ada dokumen ber-nomor register pada bulan ini.</td></tr>';
+      } else {
+        tbody.innerHTML = expandedRows.map((item, idx) => {
+          const r = item.record;
+          return `
+            <tr>
+              <td class="text-center">${idx + 1}</td>
+              <td class="font-mono font-semibold text-center whitespace-nowrap">${escapeHtml(item.regCode)}</td>
+              <td class="text-center whitespace-nowrap">${formatDateShort(item.regDate)}</td>
+              <td>
+                <div class="font-semibold">${escapeHtml(r.Nama_Lengkap)}</div>
+                <div class="text-[11px]">${escapeHtml(r.Tempat_Lahir)}, ${formatDateId(r.Tanggal_Lahir)}</div>
+              </td>
+              <td class="whitespace-nowrap">${escapeHtml(r.NIS)}<br/>${escapeHtml(r.NISN)}</td>
+              <td class="text-center">${escapeHtml(r.Tahun_Lulus)}</td>
+              <td>${escapeHtml(item.docLabel)}</td>
+              <td>${escapeHtml(r.No_Ijazah || '-')}${r.Tanggal_Ijazah ? '<br/>' + formatDateShort(r.Tanggal_Ijazah) : ''}</td>
+              <td>${escapeHtml(r.Nama_Penandatangan_Asli)}</td>
+              <td class="text-center">${escapeHtml(r.Jumlah_Lembar)}</td>
+              <td>${escapeHtml(r.Keperluan)}</td>
+              <td>${escapeHtml(r.Nama_Pengambil || '')}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      const today = new Date();
+      const todayStr = today.getDate() + ' ' + BULAN_ID[today.getMonth()] + ' ' + today.getFullYear();
+      document.getElementById('ttdDateLine').textContent = (settings.Kota_TTD || 'Jember') + ', ' + todayStr;
+      document.getElementById('ttdNamaKepsek').textContent = settings.Nama_Kepsek || 'Dra. Titin Swastinah, M.Si., M.M.';
+      document.getElementById('ttdNipKepsek').textContent = 'NIP. ' + (settings.NIP_Kepsek || '196809211999032005');
+    }
+
+    /* ==================== MASTER JENIS & PENGATURAN ==================== */
+
+    function renderJenisEditor() {
+      const tbody = document.getElementById('jenisTableBody');
+      tbody.innerHTML = masterJenis.map((item, idx) => `
+        <tr>
+          <td class="py-2 px-2">
+            <input type="text" value="${escapeAttr(item.kode)}" onchange="masterJenis[${idx}].kode=this.value"
+              class="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs uppercase" />
+          </td>
+          <td class="py-2 px-2">
+            <input type="text" value="${escapeAttr(item.nama)}" onchange="masterJenis[${idx}].nama=this.value"
+              class="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs" />
+          </td>
+          <td class="py-2 px-2 text-center">
+            <input type="checkbox" ${item.wajibInfoIjazah ? 'checked' : ''} onchange="masterJenis[${idx}].wajibInfoIjazah=this.checked" class="w-4 h-4" />
+          </td>
+          <td class="py-2 px-2 text-center">
+            <input type="checkbox" ${item.aktif ? 'checked' : ''} onchange="masterJenis[${idx}].aktif=this.checked" class="w-4 h-4" />
+          </td>
+          <td class="py-2 px-2 text-center">
+            <button type="button" onclick="removeJenisRow(${idx})" class="text-red-600 font-bold text-xs px-2 py-1">Hapus</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function addJenisRow() {
+      masterJenis.push({ kode: 'DOK', nama: '', wajibInfoIjazah: false, aktif: true });
+      renderJenisEditor();
+    }
+
+    function removeJenisRow(idx) {
+      masterJenis.splice(idx, 1);
+      renderJenisEditor();
+    }
+
+    async function saveMasterJenis() {
+      const btn = document.getElementById('btnSaveJenis');
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+      try {
+        masterJenis = await apiPost('adminSaveJenis', { items: masterJenis });
+        renderJenisEditor();
+        showToast('Master jenis dokumen berhasil disimpan.');
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Simpan Perubahan Master Dokumen';
+      }
+    }
+
+    function populateSettingsForm() {
+      SETTING_KEYS.forEach(k => {
+        const el = document.getElementById('set_' + k);
+        if (el) el.value = settings[k] || '';
+      });
+    }
+
+    async function saveSettings(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnSaveSettings');
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+      try {
+        const payload = {};
+        SETTING_KEYS.forEach(k => {
+          const el = document.getElementById('set_' + k);
+          if (el) payload[k] = el.value.trim();
+        });
+        settings = await apiPost('adminSaveSettings', { settings: payload });
+        if (payload.PIN_Admin) {
+          adminPin = payload.PIN_Admin;
+          try { sessionStorage.setItem('smanjah_lgl_pin', adminPin); } catch (ex) {}
+        }
+        document.getElementById('adminSchoolName').textContent = settings.Nama_Sekolah || 'SMA NEGERI JENGGAWAH';
+        showToast('Pengaturan berhasil disimpan.');
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Simpan Pengaturan';
+      }
+    }
+
+    /* ==================== EXPORT CSV & UTILITAS ==================== */
+
+    function exportCsv() {
+      const list = getFilteredRecords();
+      if (!list.length) { alert('Tidak ada data untuk diekspor.'); return; }
+      const headers = Object.keys(list[0]);
+      const csvRows = [headers.join(',')];
+      list.forEach(r => {
+        const vals = headers.map(h => '"' + String(r[h] || '').replace(/"/g, '""').replace(/\r?\n/g, ' | ') + '"');
+        csvRows.push(vals.join(','));
+      });
+      const blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Rekap_Legalisasi_SMANJAH.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    function renderStatusBadge(status) {
+      const map = {
+        'Menunggu': 'bg-amber-100 text-amber-800 border-amber-200',
+        'Diproses': 'bg-blue-100 text-blue-800 border-blue-200',
+        'Siap Diambil': 'bg-indigo-100 text-indigo-800 border-indigo-200',
+        'Perlu Perbaikan': 'bg-red-100 text-red-800 border-red-200',
+        'Selesai': 'bg-emerald-100 text-emerald-800 border-emerald-200'
+      };
+      const cls = map[status] || 'bg-slate-100 text-slate-700 border-slate-200';
+      return `<span class="text-xs font-bold px-2.5 py-1 rounded-full border inline-block ${cls}">${escapeHtml(status)}</span>`;
+    }
+
+    function formatDateId(iso) {
+      if (!iso) return '-';
+      const p = String(iso).substring(0, 10).split('-');
+      if (p.length !== 3) return iso;
+      return parseInt(p[2], 10) + ' ' + (BULAN_ID[parseInt(p[1], 10) - 1] || p[1]) + ' ' + p[0];
+    }
+
+    function formatDateShort(iso) {
+      if (!iso) return '-';
+      const p = String(iso).substring(0, 10).split('-');
+      if (p.length !== 3) return iso;
+      return p[2] + '/' + p[1] + '/' + p[0];
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/"/g, '&quot;');
+    }
   </script>
 </body>
 </html>
