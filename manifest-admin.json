@@ -1,7 +1,7 @@
 {
   "id": "./admin.html",
   "name": "Legalisasi SMAN Jenggawah",
-  "short_name": "Admin Legalisasi",
+  "short_name": "Legalisasi",
   "description": "Panel Admin Layanan Legalisasi Tata Usaha SMAN Jenggawah",
   "lang": "id",
   "start_url": "./admin.html",
