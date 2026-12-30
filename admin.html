@@ -66,14 +66,14 @@
         alt="Logo SMAN Jenggawah"
         class="w-16 h-16 object-contain mx-auto mb-3" />
       <h1 class="text-lg font-bold text-center text-slate-900">Admin Legalisasi TU</h1>
-      <p class="text-xs text-slate-500 text-center mt-1 mb-5">SMAN Jenggawah • Masukkan PIN Petugas</p>
+      <p class="text-xs text-slate-500 text-center mt-1 mb-5">SMAN Jenggawah • PIN tersimpan otomatis di perangkat ini</p>
 
       <form onsubmit="handleLogin(event)" class="space-y-4">
         <input type="password" id="pinInput" required inputmode="numeric" placeholder="Masukkan PIN Admin"
           class="w-full text-center tracking-widest text-lg rounded-xl border border-slate-300 px-4 py-3 focus:border-blue-600 focus:ring-2 focus:ring-blue-100 outline-none" />
         <div id="loginError" class="hidden text-xs text-red-600 text-center font-semibold"></div>
-        <button id="btnLogin" type="submit" class="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-3 rounded-xl transition">
-          Masuk Panel Admin
+        <button id="btnLogin" type="submit" class="w-full bg-blue-900 hover:bg-blue-800 text-white font-bold py-3 rounded-xl transition flex items-center justify-center gap-2">
+          <span>Masuk Panel Admin</span>
         </button>
       </form>
     </div>
@@ -91,7 +91,12 @@
             alt="Logo SMAN Jenggawah"
             class="w-10 h-10 rounded-xl bg-white/95 p-1 object-contain shrink-0 shadow-sm" />
           <div>
-            <h1 class="text-base font-bold leading-tight">Panel Admin Legalisasi Dokumen</h1>
+            <div class="flex items-center gap-2">
+              <h1 class="text-base font-bold leading-tight">Panel Admin Legalisasi Dokumen</h1>
+              <span id="syncIndicator" class="hidden text-[11px] bg-blue-800 border border-blue-600 text-blue-100 px-2 py-0.5 rounded-full">
+                Menyinkronkan...
+              </span>
+            </div>
             <p id="adminSchoolName" class="text-xs text-blue-200">SMA NEGERI JENGGAWAH</p>
           </div>
         </div>
@@ -99,7 +104,7 @@
           <a href="./index.html" target="_blank" rel="noopener" class="bg-white/15 hover:bg-white/25 text-xs font-semibold px-3 py-2 rounded-lg transition">
             Form Pemohon
           </a>
-          <button type="button" onclick="loadAdminData()" class="bg-white/15 hover:bg-white/25 text-xs font-semibold px-3 py-2 rounded-lg transition">
+          <button id="btnRefreshData" type="button" onclick="loadAdminData({ forceRefresh: true })" class="bg-white/15 hover:bg-white/25 text-xs font-semibold px-3 py-2 rounded-lg transition">
             Muat Ulang
           </button>
           <button type="button" onclick="logout()" class="bg-red-600 hover:bg-red-700 text-xs font-semibold px-3 py-2 rounded-lg transition">
@@ -501,6 +506,9 @@
   <script>
     const API_URL = 'https://script.google.com/macros/s/AKfycbwVamOETpciw6-X3J7-s3Im4xHlsZ-xAeWuQurfsqE0BTnk6qdMtycpJH8xZNz8Ds0y/exec';
 
+    const LS_PIN_KEY = 'smanjah_lgl_admin_pin';
+    const LS_CACHE_KEY = 'smanjah_lgl_admin_bundle_v1';
+
     const BULAN_ID = [
       'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
       'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
@@ -520,11 +528,14 @@
     ];
 
     let adminPin = '';
-    try { adminPin = sessionStorage.getItem('smanjah_lgl_pin') || ''; } catch (e) {}
+    try { adminPin = localStorage.getItem(LS_PIN_KEY) || ''; } catch (e) {}
+
     let allRecords = [];
     let masterJenis = [];
     let settings = {};
     let activeDetailRecord = null;
+    let activeTab = 'kelola';
+    let renderedTabs = { register: false, jenis: false, pengaturan: false };
 
     window.addEventListener('DOMContentLoaded', () => {
       const now = new Date();
@@ -532,11 +543,60 @@
       document.getElementById('regMonthPicker').value = ym;
 
       if (adminPin) {
-        initAdminPanel();
+        bootSavedSession();
       }
     });
 
-    // Anti-multi-login Google: credentials: 'omit' + redirect: 'follow'
+    /* ==================== PENYIMPANAN LOKAL & BOOT INSTAN ==================== */
+
+    function readLocalCache() {
+      try {
+        const raw = localStorage.getItem(LS_CACHE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveLocalCache() {
+      try {
+        localStorage.setItem(LS_CACHE_KEY, JSON.stringify({
+          records: allRecords,
+          masterJenis: masterJenis,
+          settings: settings,
+          savedAt: Date.now()
+        }));
+      } catch (e) {}
+    }
+
+    function clearLocalSession() {
+      adminPin = '';
+      try {
+        localStorage.removeItem(LS_PIN_KEY);
+        localStorage.removeItem(LS_CACHE_KEY);
+        sessionStorage.removeItem('smanjah_lgl_pin');
+      } catch (e) {}
+    }
+
+    function bootSavedSession() {
+      const cached = readLocalCache();
+      // Tampilkan panel langsung secara instan jika cache tersedia
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('adminApp').classList.remove('hidden');
+
+      if (cached && Array.isArray(cached.records)) {
+        applyBundleData(cached);
+        // Sinkronisasi data terbaru di latar belakang tanpa memblokir layar
+        loadAdminData({ silent: true, forceRefresh: false });
+      } else {
+        document.getElementById('dataTableBody').innerHTML =
+          '<tr><td colspan="6" class="py-10 text-center text-slate-500 text-sm">Memuat data pengajuan dari server...</td></tr>';
+        loadAdminData({ silent: false, forceRefresh: false });
+      }
+    }
+
+    /* ==================== API & LOGIN 1 REQUEST ==================== */
+
     async function apiPost(action, bodyObj = {}) {
       const res = await fetch(API_URL, {
         method: 'POST',
@@ -551,75 +611,115 @@
       return json.data;
     }
 
+    // Optimasi 1: Langsung panggil adminGetBundle (verifikasi PIN + ambil data dalam 1 request)
     async function handleLogin(e) {
       e.preventDefault();
       const errEl = document.getElementById('loginError');
       errEl.classList.add('hidden');
       const btn = document.getElementById('btnLogin');
       btn.disabled = true;
-      btn.textContent = 'Memeriksa PIN...';
+      btn.innerHTML = '<span class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span><span>Memverifikasi & memuat data...</span>';
 
       adminPin = document.getElementById('pinInput').value.trim();
       try {
-        await apiPost('adminLogin');
-        try { sessionStorage.setItem('smanjah_lgl_pin', adminPin); } catch (ex) {}
-        await initAdminPanel();
+        const bundle = await apiPost('adminGetBundle');
+        try { localStorage.setItem(LS_PIN_KEY, adminPin); } catch (ex) {}
+        applyBundleData(bundle);
+        saveLocalCache();
+
+        document.getElementById('loginScreen').classList.add('hidden');
+        document.getElementById('adminApp').classList.remove('hidden');
+        showToast('Login berhasil. PIN tersimpan otomatis di perangkat ini.');
       } catch (err) {
         adminPin = '';
         errEl.textContent = err.message;
         errEl.classList.remove('hidden');
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Masuk Panel Admin';
-      }
-    }
-
-    async function initAdminPanel() {
-      try {
-        await loadAdminData();
-        document.getElementById('loginScreen').classList.add('hidden');
-        document.getElementById('adminApp').classList.remove('hidden');
-      } catch (err) {
-        try { sessionStorage.removeItem('smanjah_lgl_pin'); } catch (ex) {}
-        adminPin = '';
-        document.getElementById('loginScreen').classList.remove('hidden');
-        document.getElementById('adminApp').classList.add('hidden');
-        const errEl = document.getElementById('loginError');
-        errEl.textContent = err.message;
-        errEl.classList.remove('hidden');
+        btn.innerHTML = '<span>Masuk Panel Admin</span>';
       }
     }
 
     function logout() {
-      try { sessionStorage.removeItem('smanjah_lgl_pin'); } catch (e) {}
-      adminPin = '';
+      if (!confirm('Keluar dari Panel Admin? PIN tersimpan pada perangkat ini akan dihapus.')) return;
+      clearLocalSession();
+      allRecords = [];
+      masterJenis = [];
+      settings = {};
       document.getElementById('pinInput').value = '';
       document.getElementById('adminApp').classList.add('hidden');
       document.getElementById('loginScreen').classList.remove('hidden');
     }
 
-    async function loadAdminData() {
-      showToast('Memuat data terbaru...');
-      const bundle = await apiPost('adminGetBundle');
+    async function loadAdminData(opts = {}) {
+      const silent = Boolean(opts.silent);
+      const forceRefresh = Boolean(opts.forceRefresh);
+      const syncEl = document.getElementById('syncIndicator');
+      const btnRef = document.getElementById('btnRefreshData');
+
+      syncEl.classList.remove('hidden');
+      if (btnRef) { btnRef.disabled = true; btnRef.textContent = 'Memuat...'; }
+      if (!silent) showToast(forceRefresh ? 'Menyegarkan data dari Spreadsheet...' : 'Memuat data terbaru...');
+
+      try {
+        const bundle = await apiPost('adminGetBundle', { forceRefresh });
+        applyBundleData(bundle);
+        saveLocalCache();
+        if (!silent) showToast('Data berhasil diperbarui.');
+      } catch (err) {
+        const msg = String(err.message || '');
+        if (msg.toLowerCase().includes('pin admin salah')) {
+          clearLocalSession();
+          document.getElementById('adminApp').classList.add('hidden');
+          document.getElementById('loginScreen').classList.remove('hidden');
+          const errEl = document.getElementById('loginError');
+          errEl.textContent = msg;
+          errEl.classList.remove('hidden');
+        } else {
+          showToast('Gagal menyinkronkan: ' + msg);
+        }
+      } finally {
+        syncEl.classList.add('hidden');
+        if (btnRef) { btnRef.disabled = false; btnRef.textContent = 'Muat Ulang'; }
+      }
+    }
+
+    // Optimasi 4: Lazy Render — hanya render tab aktif, tab lain dirender saat diklik
+    function applyBundleData(bundle) {
       allRecords = bundle.records || [];
       masterJenis = bundle.masterJenis || [];
       settings = bundle.settings || {};
 
       document.getElementById('adminSchoolName').textContent = settings.Nama_Sekolah || 'SMA NEGERI JENGGAWAH';
+
+      // Tab Kelola selalu diperbarui langsung
       renderSummary();
       renderTable();
-      renderRegisterBook();
-      renderJenisEditor();
-      populateSettingsForm();
-      showToast('Data berhasil diperbarui.');
+
+      // Tandai tab lain agar dirender ulang hanya jika sedang/nanti dibuka
+      renderedTabs = { register: false, jenis: false, pengaturan: false };
+      if (activeTab === 'register') { renderRegisterBook(); renderedTabs.register = true; }
+      else if (activeTab === 'jenis') { renderJenisEditor(); renderedTabs.jenis = true; }
+      else if (activeTab === 'pengaturan') { populateSettingsForm(); renderedTabs.pengaturan = true; }
     }
 
     function switchAdminTab(tab) {
+      activeTab = tab;
       ['kelola', 'register', 'jenis', 'pengaturan'].forEach(t => {
         document.getElementById('sec-' + t).classList.toggle('hidden', t !== tab);
         document.getElementById('nav-' + t).className = (t === tab ? 'nav-active' : 'nav-inactive') + ' px-4 py-2 rounded-xl text-sm font-semibold shadow-sm transition';
       });
-      if (tab === 'register') renderRegisterBook();
+
+      if (tab === 'register' && !renderedTabs.register) {
+        renderRegisterBook();
+        renderedTabs.register = true;
+      } else if (tab === 'jenis' && !renderedTabs.jenis) {
+        renderJenisEditor();
+        renderedTabs.jenis = true;
+      } else if (tab === 'pengaturan' && !renderedTabs.pengaturan) {
+        populateSettingsForm();
+        renderedTabs.pengaturan = true;
+      }
     }
 
     /* ==================== KELOLA PENGAJUAN ==================== */
@@ -777,6 +877,8 @@
         const idx = allRecords.findIndex(x => x.No_Tiket === updated.No_Tiket);
         if (idx !== -1) allRecords[idx] = updated;
         activeDetailRecord = updated;
+        renderedTabs.register = false;
+        saveLocalCache();
         renderSummary();
         renderTable();
         openDetail(updated.No_Tiket);
@@ -811,6 +913,8 @@
         const updated = await apiPost('adminEditData', { payload });
         const idx = allRecords.findIndex(x => x.No_Tiket === updated.No_Tiket);
         if (idx !== -1) allRecords[idx] = updated;
+        renderedTabs.register = false;
+        saveLocalCache();
         renderTable();
         closeModal('modalEdit');
         showToast('Perubahan data berhasil disimpan.');
@@ -827,6 +931,8 @@
       try {
         await apiPost('adminDeleteRow', { noTiket });
         allRecords = allRecords.filter(x => x.No_Tiket !== noTiket);
+        renderedTabs.register = false;
+        saveLocalCache();
         renderSummary();
         renderTable();
         showToast('Data ' + noTiket + ' dihapus.');
@@ -1015,6 +1121,7 @@
       btn.textContent = 'Menyimpan...';
       try {
         masterJenis = await apiPost('adminSaveJenis', { items: masterJenis });
+        saveLocalCache();
         renderJenisEditor();
         showToast('Master jenis dokumen berhasil disimpan.');
       } catch (err) {
@@ -1046,8 +1153,10 @@
         settings = await apiPost('adminSaveSettings', { settings: payload });
         if (payload.PIN_Admin) {
           adminPin = payload.PIN_Admin;
-          try { sessionStorage.setItem('smanjah_lgl_pin', adminPin); } catch (ex) {}
+          try { localStorage.setItem(LS_PIN_KEY, adminPin); } catch (ex) {}
         }
+        renderedTabs.register = false;
+        saveLocalCache();
         document.getElementById('adminSchoolName').textContent = settings.Nama_Sekolah || 'SMA NEGERI JENGGAWAH';
         showToast('Pengaturan berhasil disimpan.');
       } catch (err) {
@@ -1123,7 +1232,6 @@
       return escapeHtml(str).replace(/"/g, '&quot;');
     }
 
-    // Registrasi Service Worker untuk ikon & instalasi mandiri Admin di HP/laptop
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
